@@ -1,0 +1,13 @@
+myenv/
+.venv/
+venv/
+corpus/
+candid-takehome/
+questions_practice.jsonl
+*.zip
+*.pdf
+.cache/
+answers.jsonl
+trace.jsonl
+__pycache__/
+*.pyc
