@@ -1,50 +1,33 @@
 # Policy Q&A assistant
 
-Answers health-insurance questions using only the supplied policy documents and
-cites the source PDF and page. Runs on Python 3.12/Windows with local Ollama;
-no paid API is used.
+A small question-answering tool for a health insurance advisory desk. It answers
+only from the supplied policy documents and cites the PDF and page for each answer.
+Python 3.12 (see `.python-version`), CPU only, local Ollama model, no paid services.
 
-## Run
+**Built and tested with:** `gemma3:4b` through Ollama on a Windows laptop (no GPU).
 
+## How to run
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+pip install -r requirements.txt
 $env:LLM_BASE_URL = "http://localhost:11434"
 $env:LLM_MODEL = "gemma3:4b"
-.\.venv\Scripts\python.exe run.py --corpus .\corpus --questions .\questions_practice.jsonl --out .\answers.jsonl --trace .\trace.jsonl
+python run.py --corpus ./corpus --questions ./questions.jsonl --out ./answers.jsonl --trace ./trace.jsonl
 ```
+The first run downloads a small embedding model (`bge-small-en-v1.5`), builds the index
+from `corpus/text/` and caches the vectors in `.cache/`, so later runs start faster.
 
-The exercise corpus and questions are supplied separately and are not included
-in this repository. On first run, the app downloads its CPU embedding model,
-builds the index from `corpus/text/`, and caches vectors in `.cache/`.
+## Main choices and why
+- **Page-based passages.** Each passage keeps its PDF name and page number, so every citation is a real page.
+- **Hybrid search.** BM25 plus embeddings. When a question names no product, I make sure the best IRDAI pages are included, because those are usually general-rule questions.
+- **Edition and date rules live in code, not in the prompt.** The product is detected from the question, the edition is chosen from the UIN filing year and the purchase/renewal date, and search is limited to that edition. A small model is unreliable at this kind of reasoning, so it only receives the result as a short note.
+- **The model cannot invent citations.** It returns passage IDs and the code turns them into document and page. An answer with no cited evidence is replaced by "could not verify", except a clear refusal.
+- **Two small guards.** A percentage-of-sum-insured amount is calculated in code and handed to the model as a hint, and a claim-settlement-ratio question is refused when that phrase appears nowhere in the corpus. Nothing is hard-coded to the practice answers; the model writes every answer.
+- **Failures don't stop the run.** A failed question gets an answer saying what went wrong, and the trace still lists the passages found.
 
-## Design and limitations
 
-- Pages are split into overlapping passages. Retrieval combines BM25 and CPU
-  embeddings, limits repeated pages/documents, and prioritizes IRDAI passages
-  for general questions.
-- Product and edition are selected deterministically from the product name,
-  UIN filing year, and purchase/renewal date. Without a date, matching editions
-  are both searched. IRDAI rules take effect at the policy's first renewal
-  after the rule takes effect.
-- The model sees at most six passages and returns evidence IDs; the app maps
-  those IDs to PDF/page citations and declines unsupported uncited claims. A
-  corpus-wide claim-settlement-ratio guard refuses when the metric is absent.
-- `room_rent_hint` calculates a percentage limit from the supplied sum insured;
-  the amount is added only when the supporting passage was cited.
-- With more time, I would improve table extraction, cross-reference following,
-  answer/evidence entailment checks, and evaluation-set size.
+## Cost and speed
+Normally 1 model call per question. HTTP 400, an empty reply or broken JSON triggers a retry, up to 3 attempts.
+On CPU with `gemma3:4b`, the six practice questions took 209 to 361 seconds across runs, roughly 35 to 60 seconds each.
+I did not record first-run versus cached index times.
 
-## Validation
 
-All 21 unit tests pass (`python -m unittest discover -s tests`). Tested on CPU
-with `gemma3:4b` on Windows: six practice questions took 350 seconds (~58 seconds
-each); earlier runs took 209 and 361 seconds, so roughly 35–60 seconds per
-question. Normally there is one model call; HTTP 400, empty responses, or
-malformed JSON can trigger retries, up to three attempts.
-
-In a six-question `gemma3:1b` comparison (187 seconds), p01, p02, and p05
-returned invalid evidence-list errors; p03 returned only “30” with an unrelated
-citation; p04 listed only one eligible room category. p06 refused correctly.
-This is a small smoke test, not a broad evaluation. First-run and cached index
-times were not recorded. Task time is estimated at 1.5 hours, not tracked.
