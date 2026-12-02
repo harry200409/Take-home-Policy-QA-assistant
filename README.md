@@ -30,4 +30,11 @@ Normally 1 model call per question. HTTP 400, an empty reply or broken JSON trig
 On CPU with `gemma3:4b`, the six practice questions took 209 to 361 seconds across runs, roughly 35 to 60 seconds each.
 I did not record first-run versus cached index times.
 
+## With more time
+- Better table extraction, since room-rent and sum-insured tables are the hardest parts to read.
+- Following references between documents.
+- A check that each answer is really supported by its cited passages.
+- A much larger set of test questions.
 
+## Time spent
+About 4-5 hours of focused work on the final version (estimated, not tracked).
